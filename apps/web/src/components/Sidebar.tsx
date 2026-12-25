@@ -3816,6 +3816,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   environments={environments}
                   excludedEnvironmentIds={excludedEnvironmentIds}
                   onChangeEnvironmentFilter={changeEnvironmentFilter}
+                  projectGroups={projectGroups}
                   scopeGroups={scopeGroups}
                   scopedProjectGroups={scopedProjectGroups}
                   projectScopeKeys={projectScopeKeys}

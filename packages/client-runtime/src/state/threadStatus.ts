@@ -1,4 +1,12 @@
-import { resolveThreadConnectionStatus, type EnvironmentThreadShell } from "./models.ts";
+import { isProviderNativeSubagentThread } from "@t3tools/contracts/orchestrationV2";
+
+import { scopeProjectRef, scopedProjectKey } from "../environment/scoped.ts";
+import { threadKey } from "./entities.ts";
+import {
+  resolveThreadConnectionStatus,
+  threadRuntimeIsActive,
+  type EnvironmentThreadShell,
+} from "./models.ts";
 import { hasUnseenRunFailure } from "./threadSettled.ts";
 
 export type ThreadListStatus =
@@ -107,6 +115,52 @@ export function resolveThreadListStatus(thread: ThreadListStatusInput): ThreadLi
     return thread.runtime.lastErrorClass === "usage_limit" ? "limited" : "failed";
   }
   return "ready";
+}
+
+/**
+ * Whether the thread's own run is at work. A child thread's or a guest's request, and a question it
+ * works past, claim the row status but don't stop the run. A provider-native subagent asks on its
+ * parent, so there the parent is the one left out.
+ */
+function threadAgentIsAtWork(thread: EnvironmentThreadShell): boolean {
+  // A thread whose work is all in a linked environment has no run; that work has its own thread.
+  if (thread.archivedAt !== null || !threadRuntimeIsActive(thread.runtime)) return false;
+  const status = resolveThreadListStatus({
+    ...thread,
+    hasPendingUserInput:
+      thread.hasPendingUserInput && thread.source.pendingRuntimeRequest?.blocking !== false,
+    pendingSubagentRequest: null,
+    pendingGuestMessageCount: 0,
+  });
+  return status === "working" || status === "preparing";
+}
+
+/** How many agents are at work in each project, subagents included, by scoped project key. */
+export function countWorkingAgentsByProject(
+  threads: ReadonlyArray<EnvironmentThreadShell>,
+): ReadonlyMap<string, number> {
+  const working = threads.filter(threadAgentIsAtWork);
+  const parentKeys = new Set(
+    working.flatMap(({ environmentId, lineage }) =>
+      lineage.relationshipToParent === "subagent" && lineage.parentThreadId !== null
+        ? [threadKey({ environmentId, threadId: lineage.parentThreadId })]
+        : [],
+    ),
+  );
+  const counts = new Map<string, number>();
+  for (const { environmentId, id, projectId, runtime, source } of working) {
+    if (isProviderNativeSubagentThread(source)) {
+      // Not started yet, like a workflow's agent that waits for a slot.
+      if (runtime?.status === "starting") continue;
+      // A Claude Code workflow itself: it only runs its agents and has no provider thread, unlike
+      // a Codex subagent with subagents of its own.
+      const isParent = parentKeys.has(threadKey({ environmentId, threadId: id }));
+      if (isParent && source.activeProviderThreadId === null) continue;
+    }
+    const projectKey = scopedProjectKey(scopeProjectRef(environmentId, projectId));
+    counts.set(projectKey, (counts.get(projectKey) ?? 0) + 1);
+  }
+  return counts;
 }
 
 /** Row status: a failure the user has already opened settles to ready, like Done. */

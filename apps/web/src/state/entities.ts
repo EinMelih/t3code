@@ -34,6 +34,7 @@ import type {
   OrchestrationV2ThreadShell,
 } from "@t3tools/contracts/orchestrationV2";
 import type { ThreadCheckpointSummary } from "@t3tools/client-runtime/state/thread-checkpoints";
+import { countWorkingAgentsByProject } from "@t3tools/client-runtime/state/thread-status";
 import * as Atom from "effect/reactivity/Atom";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentProjects } from "./projects";
@@ -296,6 +297,18 @@ export function useQuietThreadShells(live = false): ReadonlyArray<EnvironmentThr
       ? environmentThreadShells.visibleThreadShellsAtom
       : environmentThreadShells.quietThreadShellsAtom,
   );
+}
+
+const EMPTY_WORKING_AGENT_COUNTS_ATOM = Atom.make<ReadonlyMap<string, number>>(new Map()).pipe(
+  Atom.withLabel("web-working-agent-counts:empty"),
+);
+const workingAgentCountsAtom = Atom.make((get) =>
+  countWorkingAgentsByProject(get(environmentThreadShells.quietThreadShellsAtom)),
+).pipe(Atom.withEquality(Equal.equals), Atom.withLabel("web-working-agent-counts"));
+
+/** Agents at work by scoped project key, counted only while `enabled`. */
+export function useWorkingAgentCounts(enabled: boolean): ReadonlyMap<string, number> {
+  return useAtomValue(enabled ? workingAgentCountsAtom : EMPTY_WORKING_AGENT_COUNTS_ATOM);
 }
 
 export function useChildThreadInputs(ref: ScopedThreadRef | null) {

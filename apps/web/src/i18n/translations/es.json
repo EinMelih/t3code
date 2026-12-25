@@ -11890,6 +11890,7 @@
   "231c9f85d96ddef0": ["Incidencia ", ["key"], ": ", ["title"], ", ", ["state"]],
   "aa39617918698ec0": [["count", "plural", { "one": [["count"], " incidencia vinculada"], "other": [["count"], " incidencias vinculadas"] }]],
   "5d951bbad16901a1": "Fijados",
+  "15281448a40f22c2": [["count", "plural", { "one": [["count"], " agente trabajando"], "other": [["count"], " agentes trabajando"] }]],
   "c44f94c59e5d5430": [["count", "plural", { "one": [0, " subagente en ejecución"], "other": [0, " subagentes en ejecución"] }]],
   "2e39e8c8279662d7": "Reactivar hilo ahora",
   "a8f30f631e2b010e": "Esperando para sincronizar con su entorno",

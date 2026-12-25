@@ -11953,6 +11953,7 @@
   "231c9f85d96ddef0": ["Ticket ", ["key"], " : ", ["title"], ", ", ["state"]],
   "aa39617918698ec0": [["count", "plural", { "one": [["count"], " ticket lié"], "other": [["count"], " tickets liés"] }]],
   "5d951bbad16901a1": "Épinglés",
+  "15281448a40f22c2": [["count", "plural", { "one": [["count"], " agent en cours"], "other": [["count"], " agents en cours"] }]],
   "c44f94c59e5d5430": [["count", "plural", { "one": [0, " sous-agent en cours"], "other": [0, " sous-agents en cours"] }]],
   "2e39e8c8279662d7": "Réveiller le fil maintenant",
   "a8f30f631e2b010e": "En attente de synchronisation avec son environnement",

@@ -1,10 +1,18 @@
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
+import { scopedProjectKey } from "@t3tools/client-runtime/environment";
 import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-grouping";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
 import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
 import { part, plural, T, useGT } from "gt-react";
-import { CheckIcon, FolderIcon, FolderPlusIcon, ListFilterIcon, SettingsIcon } from "lucide-react";
+import {
+  BotIcon,
+  CheckIcon,
+  FolderIcon,
+  FolderPlusIcon,
+  ListFilterIcon,
+  SettingsIcon,
+} from "lucide-react";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
@@ -19,6 +27,7 @@ import { useOrderWhileOpen } from "~/hooks/useOrderWhileOpen";
 import { useProjectPin } from "~/hooks/useProjectGroupUpdate";
 import { shortcutLabelForCommand } from "~/keybindings";
 import type { SidebarProjectSnapshot } from "~/sidebarProjectGrouping";
+import { useWorkingAgentCounts } from "~/state/entities";
 import { textDirection } from "~/textDirection";
 import { SidebarEnvironmentFilter } from "./SidebarEnvironmentFilter";
 import { ProjectRowActions } from "../ProjectComboboxRow";
@@ -36,6 +45,7 @@ import {
   ComboboxSearchInput,
   ComboboxTrigger,
 } from "../ui/combobox";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { TooltipScrollDismissArea } from "../ui/tooltip";
 import { SidebarHeaderIconButton } from "./SidebarThreadHeader";
 
@@ -64,11 +74,40 @@ function ProjectScopeRowIcon(props: {
   );
 }
 
+function WorkingAgentsBadge({ count }: { readonly count: number }) {
+  const gt = useGT();
+  if (count === 0) return null;
+  const label = gt`${plural(
+    { count },
+    {
+      one: part`${{ count }} agent working`,
+      other: part`${{ count }} agents working`,
+    },
+  )}`;
+  return (
+    <SharedTooltipTrigger
+      render={
+        <span
+          role="img"
+          aria-label={label}
+          className="inline-flex shrink-0 items-center gap-1 text-xs font-medium tabular-nums text-info-foreground"
+        />
+      }
+      label={label}
+    >
+      <BotIcon aria-hidden className="size-3.5 shrink-0 text-info-foreground" />
+      {count}
+    </SharedTooltipTrigger>
+  );
+}
+
 export interface SidebarProjectScopeMenuProps {
   readonly triggerRef: RefObject<HTMLButtonElement | null>;
   readonly environments: readonly { environmentId: EnvironmentId; label: string }[];
   readonly excludedEnvironmentIds: ReadonlySet<EnvironmentId>;
   readonly onChangeEnvironmentFilter: (next: ReadonlySet<EnvironmentId>) => void;
+  /** Every project the sidebar lists threads of, archived ones included. */
+  readonly projectGroups: readonly SidebarProjectSnapshot[];
   readonly scopeGroups: readonly SidebarProjectSnapshot[];
   readonly scopedProjectGroups: readonly SidebarProjectSnapshot[];
   readonly projectScopeKeys: readonly string[];
@@ -91,6 +130,7 @@ export function SidebarProjectScopeMenu({
   environments,
   excludedEnvironmentIds,
   onChangeEnvironmentFilter,
+  projectGroups,
   scopeGroups,
   scopedProjectGroups,
   projectScopeKeys,
@@ -152,6 +192,13 @@ export function SidebarProjectScopeMenu({
 
   // Pinning from a row keeps rows in place while the menu is open.
   const orderedKeys = useOrderWhileOpen(baseKeys, identityKey, hasPopupContent);
+
+  const agentCounts = useWorkingAgentCounts(hasPopupContent);
+  const workingAgentsIn = (project: SidebarProjectSnapshot) =>
+    project.memberProjectRefs.reduce(
+      (total, ref) => total + (agentCounts.get(scopedProjectKey(ref)) ?? 0),
+      0,
+    );
 
   const projectScopeKeySet: ReadonlySet<string> = hasPopupContent
     ? new Set(projectScopeKeys)
@@ -222,7 +269,9 @@ export function SidebarProjectScopeMenu({
     primaryEnvironmentId,
     environmentMachineById,
     pinShortcutLabel,
+    projectGroups,
     scopeGroups,
+    agentCounts,
   };
 
   return (
@@ -447,6 +496,7 @@ export function SidebarProjectScopeMenu({
                 ) : null}
                 {project ? (
                   <ProjectRowActions
+                    status={<WorkingAgentsBadge count={workingAgentsIn(project)} />}
                     pin={
                       canPinProjectGroup(project) ? (
                         <ProjectPinButton
@@ -474,8 +524,18 @@ export function SidebarProjectScopeMenu({
                     }
                   />
                 ) : (
-                  // Keeps "All projects" as tall as the project rows.
-                  <span className="ml-auto size-7 shrink-0 sm:size-6" />
+                  // The empty slots keep the count in its column and the row as tall as projects.
+                  <ProjectRowActions
+                    status={
+                      <WorkingAgentsBadge
+                        count={projectGroups.reduce(
+                          (total, group) => total + workingAgentsIn(group),
+                          0,
+                        )}
+                      />
+                    }
+                    settings={<span className="size-7 sm:size-6" />}
+                  />
                 )}
               </ComboboxItem>
             );

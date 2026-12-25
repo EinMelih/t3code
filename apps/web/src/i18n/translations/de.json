@@ -12144,6 +12144,7 @@
   "231c9f85d96ddef0": ["Issue ", ["key"], ": ", ["title"], ", ", ["state"]],
   "aa39617918698ec0": [["count", "plural", { "one": [["count"], " verknüpftes Issue"], "other": [["count"], " verknüpfte Issues"] }]],
   "5d951bbad16901a1": "Angeheftet",
+  "15281448a40f22c2": [["count", "plural", { "one": [["count"], " Agent arbeitet"], "other": [["count"], " Agenten arbeiten"] }]],
   "c44f94c59e5d5430": [["count", "plural", { "one": [0, " Subagent läuft"], "other": [0, " Subagenten laufen"] }]],
   "2e39e8c8279662d7": "Thread jetzt aufwecken",
   "a8f30f631e2b010e": "Wartet auf die Synchronisierung mit seiner Umgebung",

@@ -11634,6 +11634,7 @@
   "231c9f85d96ddef0": ["Ärende ", ["key"], ": ", ["title"], ", ", ["state"]],
   "aa39617918698ec0": [["count", "plural", { "one": [["count"], " länkat ärende"], "other": [["count"], " länkade ärenden"] }]],
   "5d951bbad16901a1": "Fäst",
+  "15281448a40f22c2": [["count", "plural", { "one": [["count"], " agent arbetar"], "other": [["count"], " agenter arbetar"] }]],
   "c44f94c59e5d5430": [["count", "plural", { "one": [0, " subagent körs"], "other": [0, " subagenter körs"] }]],
   "2e39e8c8279662d7": "Väck tråden nu",
   "a8f30f631e2b010e": "Väntar på synkronisering med sin miljö",

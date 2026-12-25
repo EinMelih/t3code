@@ -1,6 +1,7 @@
 import {
   EnvironmentId,
   ProjectId,
+  ProviderThreadId,
   RunId,
   RuntimeRequestId,
   ThreadId,
@@ -26,7 +27,7 @@ import { applyShellStreamEvent } from "./shellReducer.ts";
 import { canSnooze, effectiveSnoozed } from "./threadSettled.ts";
 import { isThreadWorking } from "./threadInbox.ts";
 import { filterVisibleThreadListThreads } from "./threadList.ts";
-import { resolveThreadListStatus } from "./threadStatus.ts";
+import { countWorkingAgentsByProject, resolveThreadListStatus } from "./threadStatus.ts";
 import {
   childThreadInputsTitle,
   createEnvironmentThreadShellAtoms,
@@ -553,6 +554,56 @@ describe("v2 thread shell lists", () => {
     const done = child(null);
     expect(done.runtime).toBeNull();
     expect(resolveThreadListStatus(done)).toBe("ready");
+  });
+
+  it("counts the agents at work in a project, subagents included", () => {
+    const count = (...shells: ReadonlyArray<Partial<OrchestrationV2ThreadShell>>) =>
+      countWorkingAgentsByProject(
+        shells.map((shell) => presentThreadShell(environmentId, { ...v2ThreadShell, ...shell })),
+      ).get(`${environmentId}:${v2ThreadShell.projectId}`) ?? 0;
+    const running = { latestRunId: RunId.make("run"), status: "running" } as const;
+    const request = (kind: "command" | "user_input", blocking: boolean) => ({
+      ...running,
+      pendingRuntimeRequest: {
+        id: RuntimeRequestId.make("request"),
+        kind,
+        createdAt: v2Now,
+        blocking,
+      },
+    });
+    const subagent = (id: string, parent: string): Partial<OrchestrationV2ThreadShell> => ({
+      id: ThreadId.make(id),
+      lineage: {
+        parentThreadId: ThreadId.make(parent),
+        relationshipToParent: "subagent",
+        rootThreadId: ThreadId.make("root"),
+      },
+      creationSource: "provider",
+      activityRunStatus: "running",
+    });
+
+    expect(count(running, { ...running, projectId: otherProjectId }, {})).toBe(1);
+    expect(count(request("command", true))).toBe(0);
+    expect(count(request("user_input", true))).toBe(0);
+    // It works on while its question, or someone else's request, is open.
+    expect(count(request("user_input", false))).toBe(1);
+    expect(count({ ...running, pendingGuestMessageCount: 1 })).toBe(1);
+    // A Claude Code workflow counts as the agents it runs, without the one waiting for a slot.
+    expect(
+      count(
+        subagent("workflow", "root"),
+        subagent("step-1", "workflow"),
+        subagent("step-2", "workflow"),
+        { ...subagent("step-3", "workflow"), activityRunStatus: "starting" },
+      ),
+    ).toBe(2);
+    // A Codex subagent with a subagent of its own is an agent too.
+    expect(
+      count(
+        { ...subagent("lead", "root"), activeProviderThreadId: ProviderThreadId.make("lead") },
+        subagent("nested", "lead"),
+      ),
+    ).toBe(2);
   });
 
   it("asks for input while the agent waits on work only the user can finish", () => {
